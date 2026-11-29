@@ -12,8 +12,23 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('reservations', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('uuid')->primary();
+            $table->foreignUuid('user_uuid')
+                ->constrained('users', 'uuid')
+                ->cascadeOnDelete();
+            $table->foreignUuid('drop_uuid')
+                ->constrained('drops', 'uuid')
+                ->cascadeOnDelete();
+            $table->unsignedTinyInteger('quantity');
+            $table->enum('status', [
+                'pending',
+                'confirmed',
+                'expired',
+            ])->default('pending');
+            $table->timestamp('expires_at');
             $table->timestamps();
+            $table->index(['drop_uuid', 'status', 'expires_at']);
+            $table->index(['user_uuid', 'drop_uuid', 'status']);
         });
     }
 
