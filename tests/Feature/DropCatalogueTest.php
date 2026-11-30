@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Drop;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 use Illuminate\Support\Facades\Redis;
+use App\Services\ReservationService;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class DropCatalogueTest extends TestCase
 {
+
     use RefreshDatabase;
 
     public function test_guest_cannot_access_drops_catalogue(): void
@@ -124,10 +127,13 @@ class DropCatalogueTest extends TestCase
             'ends_at' => now()->addDay(),
         ]);
 
-        app(\App\Services\ReservationService::class)->reserve(
+        $reservationService = app(ReservationService::class);
+
+        $reservationService->reserve(
             $user,
             $drop,
-            2
+            2,
+            'catalogue-stock-test-001'
         );
 
         $response = $this->withToken($token->plainTextToken)
@@ -168,5 +174,14 @@ class DropCatalogueTest extends TestCase
             ->assertJsonMissing([
                 'uuid' => $drop->uuid,
             ]);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::forget('drops:catalogue:metadata');
+
+        Redis::connection('cache')->flushdb();
     }
 }

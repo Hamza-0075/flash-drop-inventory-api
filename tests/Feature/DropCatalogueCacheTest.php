@@ -7,6 +7,7 @@ use App\Services\DropCatalogueCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
+use Illuminate\Support\Facades\Redis;
 
 class DropCatalogueCacheTest extends TestCase
 {
@@ -56,15 +57,15 @@ class DropCatalogueCacheTest extends TestCase
         $this->assertCount(1, $secondResult);
     }
 
-    public function test_expired_drops_are_excluded_from_cached_metadata(): void
+    public function test_expired_drops_are_included_in_cached_metadata(): void
     {
-        Drop::factory()->create([
+        $expiredDrop = Drop::factory()->create([
             'sku' => 'FLASH-CACHE-004',
             'starts_at' => now()->subDays(3),
             'ends_at' => now()->subDay(),
         ]);
 
-        Drop::factory()->create([
+        $activeDrop = Drop::factory()->create([
             'sku' => 'FLASH-CACHE-005',
             'starts_at' => now()->subHour(),
             'ends_at' => now()->addDay(),
@@ -74,11 +75,58 @@ class DropCatalogueCacheTest extends TestCase
 
         $catalogue = $service->getCatalogueMetadata();
 
-        $this->assertCount(1, $catalogue);
+        // Both drops should be included in cached metadata.
+        $this->assertCount(2, $catalogue);
+
+        // Expired drop metadata must also be available in Redis.
+        $redis = Redis::connection('cache');
+
+        $this->assertNotNull(
+            $redis->get("drops:metadata:{$expiredDrop->uuid}")
+        );
+
+        $this->assertNotNull(
+            $redis->get("drops:metadata:{$activeDrop->uuid}")
+        );
+    }
+
+    public function test_individual_drop_metadata_is_stored_in_redis(): void
+    {
+        $drop = Drop::factory()->create([
+            'sku' => 'FLASH-METADATA-001',
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addDay(),
+        ]);
+
+        $service = app(DropCatalogueCache::class);
+
+        $service->getCatalogueMetadata();
+
+        $key = "drops:metadata:{$drop->uuid}";
+
+        $redis = Redis::connection('cache');
+
+        $storedMetadata = $redis->get($key);
+
+        $this->assertNotNull($storedMetadata);
+
+        $metadata = json_decode($storedMetadata, true);
+
+        $this->assertEquals($drop->uuid, $metadata['uuid']);
 
         $this->assertEquals(
-            'FLASH-CACHE-005',
-            $catalogue->first()->sku
+            $drop->starts_at->toISOString(),
+            $metadata['starts_at']
         );
+
+        $this->assertEquals(
+            $drop->ends_at->toISOString(),
+            $metadata['ends_at']
+        );
+
+        $ttl = $redis->ttl($key);
+
+        $this->assertGreaterThan(0, $ttl);
+        $this->assertLessThanOrEqual(600, $ttl);
     }
 }
