@@ -13,6 +13,6 @@ Route::prefix('v1')->group(function () {
             return response()->json([
                 'user' => $request->user()->uuid,
             ]);
-        });
+        })->middleware('abilities:drops:read');
     });
 });

@@ -17,16 +17,34 @@ class ProtectedRouteTest extends TestCase
         $response->assertUnauthorized();
     }
 
-    public function test_authenticated_user_can_access_protected_route(): void
+    public function test_authenticated_user_with_read_ability_can_access_protected_route(): void
     {
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user, 'sanctum')
-            ->getJson('/api/v1/test-auth');
+        $token = $user->createToken('test-token', ['drops:read']);
+
+        $response = $this->withHeader(
+            'Authorization',
+            'Bearer ' . $token->plainTextToken
+        )->getJson('/api/v1/test-auth');
 
         $response->assertOk()
             ->assertJson([
                 'user' => $user->uuid,
             ]);
+    }
+
+    public function test_authenticated_user_without_read_ability_cannot_access_protected_route(): void
+    {
+        $user = User::factory()->create();
+
+        $token = $user->createToken('test-token', ['drops:reserve']);
+
+        $response = $this->withHeader(
+            'Authorization',
+            'Bearer ' . $token->plainTextToken
+        )->getJson('/api/v1/test-auth');
+
+        $response->assertForbidden();
     }
 }
