@@ -26,4 +26,28 @@ class DropFactory extends Factory
             'ends_at' => $startsAt->copy()->addDay(),
         ];
     }
+
+    public function upcoming(): static
+    {
+        return $this->state(fn() => [
+            'starts_at' => now()->addDay(),
+            'ends_at' => now()->addDays(2),
+        ]);
+    }
+
+    public function expired(): static
+    {
+        return $this->state(fn() => [
+            'starts_at' => now()->subDays(2),
+            'ends_at' => now()->subDay(),
+        ]);
+    }
+
+    public function soldOut(): static
+    {
+        return $this->state(fn() => [
+            'total_stock' => 100,
+            'available_stock' => 0,
+        ]);
+    }
 }
