@@ -13,7 +13,7 @@ class DropService
         protected DropCatalogueCache $dropCatalogueCache,
         protected DropStockProjection $stockProjection
     ) {}
-
+    #[\NoDiscard]
     public function getCatalogue(): Collection
     {
         return $this->dropCatalogueCache->getCatalogueMetadata()

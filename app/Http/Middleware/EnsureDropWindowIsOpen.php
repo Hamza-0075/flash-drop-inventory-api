@@ -76,7 +76,8 @@ class EnsureDropWindowIsOpen
             ], 503);
         }
 
-        $request->attributes->set('idempotency_key', trim($idempotencyKey));
+        $normalizedKey = $idempotencyKey |> trim(...);
+        $request->attributes->set('idempotency_key', $normalizedKey);
 
         return $next($request);
     }
