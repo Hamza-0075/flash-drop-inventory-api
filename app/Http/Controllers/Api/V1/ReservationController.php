@@ -38,4 +38,23 @@ class ReservationController extends Controller
             $result['status']
         );
     }
+
+    public function confirm(string $reservation): JsonResponse
+    {
+        $confirmedReservation = $this->reservationService->confirm(
+            request()->user(),
+            $reservation
+        );
+
+        return response()->json([
+            'message' => 'Reservation confirmed successfully.',
+            'data' => [
+                'uuid' => $confirmedReservation->uuid,
+                'drop_uuid' => $confirmedReservation->drop_uuid,
+                'quantity' => $confirmedReservation->quantity,
+                'status' => $confirmedReservation->status,
+                'expires_at' => $confirmedReservation->expires_at->toISOString(),
+            ],
+        ]);
+    }
 }

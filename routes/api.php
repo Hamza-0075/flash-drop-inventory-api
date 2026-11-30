@@ -29,5 +29,12 @@ Route::prefix('v1')->group(function () {
                 'drop.window',
             ])
             ->name('drops.reserve');
+
+        Route::post(
+            '/reservations/{reservation}/confirm',
+            [ReservationController::class, 'confirm']
+        )
+            ->middleware('abilities:drops:reserve')
+            ->name('reservations.confirm');
     });
 });

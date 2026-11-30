@@ -8,6 +8,7 @@ use App\Repositories\ReservationRepository;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Jobs\ExpireReservation;
+use App\Models\Reservation;
 
 class ReservationService
 {
@@ -146,6 +147,46 @@ class ReservationService
                 }
 
                 return $result;
+            }
+        );
+    }
+
+    public function confirm(User $user, string $reservationUuid): Reservation
+    {
+        $reservation = Reservation::query()
+            ->where('uuid', $reservationUuid)
+            ->where('user_uuid', $user->uuid)
+            ->firstOrFail();
+
+        $drop = Drop::query()->findOrFail($reservation->drop_uuid);
+
+        return $this->stockProjection->withStockLock(
+            $drop,
+            function () use ($user, $reservationUuid) {
+                return DB::transaction(function () use (
+                    $user,
+                    $reservationUuid
+                ) {
+                    $reservation = Reservation::query()
+                        ->where('uuid', $reservationUuid)
+                        ->where('user_uuid', $user->uuid)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if ($reservation->status !== 'pending') {
+                        abort(409, 'This reservation cannot be confirmed.');
+                    }
+
+                    if ($reservation->expires_at->isPast()) {
+                        abort(409, 'This reservation has expired.');
+                    }
+
+                    $reservation->update([
+                        'status' => 'confirmed',
+                    ]);
+
+                    return $reservation->refresh();
+                });
             }
         );
     }
