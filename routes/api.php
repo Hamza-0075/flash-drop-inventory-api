@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DropController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -14,5 +15,8 @@ Route::prefix('v1')->group(function () {
                 'user' => $request->user()->uuid,
             ]);
         })->middleware('abilities:drops:read');
+        Route::get('/drops', [DropController::class, 'index'])
+            ->middleware('abilities:drops:read')
+            ->name('drops.index');
     });
 });
